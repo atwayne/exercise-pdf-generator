@@ -1,9 +1,34 @@
 """Shared helpers for filling the LaTeX worksheet template and compiling PDFs."""
 
+import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
 from string import Template
+
+from layout import (
+    ANSWER_GROUP_ITEMSEP,
+    ANSWER_ITEMSEP,
+    ANSWER_KEEP,
+    ANSWER_LABEL_SEP_CM,
+    ANSWER_LABEL_WIDTH_CM,
+    ANSWER_SECTION_AFTER,
+    ANSWER_TITLE_AFTER,
+    COLUMN_SEP,
+    FOOT_SKIP,
+    INSTRUCTIONS_AFTER,
+    MARGIN_BOTTOM,
+    MARGIN_LEFT,
+    MARGIN_RIGHT,
+    MARGIN_TOP,
+    PAPER_HEIGHT_MM,
+    PAPER_WIDTH_MM,
+    SECTION_AFTER,
+    SECTION_INSTRUCTIONS_AFTER,
+    SECTION_KEEP,
+    SECTION_TITLE_AFTER,
+    TITLE_AFTER,
+)
 
 # Project root (directory containing this module)
 ROOT = Path(__file__).resolve().parent
@@ -13,6 +38,54 @@ TEMPLATE_FILE = ROOT / "templates" / "worksheet.tex"
 GROUPED_TEMPLATE_FILE = ROOT / "templates" / "grouped_worksheet.tex"
 # Intermediate LaTeX artifacts removed after a successful compile
 LATEX_ARTIFACT_EXTS = (".tex", ".log", ".aux")
+
+
+def rigid_length(length):
+    """Return a LaTeX length that will not stretch or shrink.
+
+    Column balancing stretches flexible gaps, so two exercises in the same
+    section could end up farther apart than the value set in layout.py.
+    """
+    return f"{length} plus 0pt minus 0pt"
+
+
+def page_fields():
+    """Template fields shared by both worksheet layouts. Values live in layout.py."""
+    return {
+        # Fixed A4 media box. See PAPER_WIDTH_MM in layout.py.
+        "paper_width": f"{PAPER_WIDTH_MM}mm",
+        "paper_height": f"{PAPER_HEIGHT_MM}mm",
+        "margin_left": MARGIN_LEFT,
+        "margin_right": MARGIN_RIGHT,
+        "margin_top": MARGIN_TOP,
+        "margin_bottom": MARGIN_BOTTOM,
+        "foot_skip": FOOT_SKIP,
+        "column_sep": COLUMN_SEP,
+        "title_after": TITLE_AFTER,
+        "instructions_after": INSTRUCTIONS_AFTER,
+    }
+
+
+def _media_boxes(pdf_path):
+    """Return (width, height) in PDF points for each inline MediaBox."""
+    raw = Path(pdf_path).read_bytes()
+    # pdfTeX writes the page box inline. Letter is 612 x 792; A4 is about 595 x 842.
+    found = re.findall(
+        rb"/MediaBox\s*\[\s*(-?[0-9.]+)\s+(-?[0-9.]+)\s+(-?[0-9.]+)\s+(-?[0-9.]+)\s*\]",
+        raw,
+    )
+    boxes = []
+    for x0, y0, x1, y1 in found:
+        boxes.append((float(x1) - float(x0), float(y1) - float(y0)))
+    return boxes
+
+
+def _is_a4(width_pt, height_pt):
+    """True when a media box matches A4 portrait within a couple of points."""
+    # 1 PDF point is 1/72 inch. 25.4mm is one inch.
+    expected_w = PAPER_WIDTH_MM * 72 / 25.4
+    expected_h = PAPER_HEIGHT_MM * 72 / 25.4
+    return abs(width_pt - expected_w) <= 2.0 and abs(height_pt - expected_h) <= 2.0
 
 
 def format_enumerate_items(bodies, *, keep_together=True):
@@ -55,22 +128,27 @@ def format_inline_answers(bodies):
     )
 
 
-def build_answers_section(answer_bodies, *, column_count, itemsep):
+def build_answers_section(answer_bodies, *, column_count, itemsep=None):
     """
     Build a new-page answer key section for the worksheet template.
     Standalone sheets use a small-type list; combined sheets use the
     grouped compact key instead.
+
+    itemsep defaults to ANSWER_ITEMSEP. The key is a lookup page, so the
+    gap stays small. Pass another length only for a one-off sheet.
     """
+    # Lookup rows, not a writing strip. See ANSWER_ITEMSEP in layout.py.
+    gap = ANSWER_ITEMSEP if itemsep is None else itemsep
     items = format_enumerate_items(answer_bodies, keep_together=False)
     enum = (
         f"\\begin{{enumerate}}[label=\\arabic*., "
-        f"itemsep={itemsep}, topsep=0pt, parsep=0pt, partopsep=0pt]\n"
+        f"itemsep={rigid_length(gap)}, topsep=0pt, parsep=0pt, partopsep=0pt]\n"
         f"{items}\n"
         "\\end{enumerate}\n"
     )
     return (
         "\\newpage\n"
-        "\\noindent\\textbf{Answer Key}\\\\[0.12cm]\n"
+        f"\\noindent\\textbf{{Answer Key}}\\\\[{ANSWER_TITLE_AFTER}]\n"
         "\\begingroup\n"
         "\\footnotesize\n"
         f"{wrap_in_columns(enum, column_count)}"
@@ -97,17 +175,22 @@ def build_group_section(
     """
     items = format_enumerate_items(item_bodies, keep_together=not compact)
     if compact:
-        # Answer key: compact lookup, still a clear break between typed sections
-        vspace = "\\vspace{0.12cm}\n" if include_vspace else ""
-        keep = "\\Needspace{2.4cm}\n"
-        title_skip = "0.03cm"
-        after_header = "0.06cm"
+        # Answer key: compact lookup, still a clear break between typed sections.
+        # Lengths are ANSWER_* in layout.py.
+        vspace = f"\\vspace{{{ANSWER_SECTION_AFTER}}}\n" if include_vspace else ""
+        keep = f"\\Needspace{{{ANSWER_KEEP}}}\n"
+        title_skip = SECTION_TITLE_AFTER
+        after_header = ANSWER_TITLE_AFTER
+        # Compact lists are lookup rows, so ignore the exercise writing strip.
+        gap = ANSWER_ITEMSEP
     else:
-        # Questions: title+instructions stay close; items keep write-in space
-        vspace = "\\vspace{0.20cm}\n" if include_vspace else ""
-        keep = "\\Needspace{4.2cm}\n"
-        title_skip = "0.04cm"
-        after_header = "0.10cm"
+        # Questions: title and instructions stay close. The writing strip is
+        # the enumerate itemsep (EXERCISE_ITEMSEP), not the header gaps.
+        vspace = f"\\vspace{{{SECTION_AFTER}}}\n" if include_vspace else ""
+        keep = f"\\Needspace{{{SECTION_KEEP}}}\n"
+        title_skip = SECTION_TITLE_AFTER
+        after_header = SECTION_INSTRUCTIONS_AFTER
+        gap = itemsep
     # Question groups include instructions; answer groups omit them.
     # \\* forbids a page break after the header so it cannot sit alone.
     if instructions:
@@ -121,12 +204,12 @@ def build_group_section(
             f"{keep}"
             f"\\noindent\\textbf{{{group_number}. {title}}}\\\\*[{after_header}]\n"
         )
-    # Rigid itemsep so 2-col balancing cannot stretch some gaps and not others.
-    # Do not cancel the last itemsep here: enumitem `after` only hits the last
+    # Rigid itemsep so column balancing cannot stretch some gaps and not others.
+    # Do not cancel the last itemsep: enumitem `after` only hits the last
     # list item (usually the right column), which made some section gaps smaller.
     enum = (
         f"\\begin{{enumerate}}[label=\\textbf{{\\arabic*.}}, "
-        f"itemsep={itemsep} plus 0pt minus 0pt, topsep=0pt, parsep=0pt, "
+        f"itemsep={rigid_length(gap)}, topsep=0pt, parsep=0pt, "
         f"partopsep=0pt]\n"
         f"{items}\n"
         "\\end{enumerate}\n"
@@ -139,7 +222,8 @@ def build_grouped_answers_section(groups):
     Build a one-page lookup key: small type, two columns, one block per group.
 
     Each entry in groups is a dict with keys:
-    group_number, title, answer_bodies, column_count, itemsep.
+    group_number, title, answer_bodies. column_count is accepted and ignored;
+    the key is one full-width row per group. Gaps come from layout.py.
     """
     if not groups:
         return ""
@@ -151,17 +235,23 @@ def build_grouped_answers_section(groups):
             f"\\item[{group['group_number']}. {group['title']}] {answers}\n"
         )
 
-    # Full-width rows so group gaps can be larger without a blank lower half.
-    # Same line size as the questions; only the page title is bold.
+    # Label width plus the gap before the answers. They must add up, or the
+    # title overlaps the first answer on a sameline description.
+    label_width = f"{ANSWER_LABEL_WIDTH_CM:.2f}cm"
+    label_sep = f"{ANSWER_LABEL_SEP_CM:.2f}cm"
+    left_margin = f"{ANSWER_LABEL_WIDTH_CM + ANSWER_LABEL_SEP_CM:.2f}cm"
+    # Full-width rows. Same type size as the questions; only the page title is bold.
+    # The row gap is ANSWER_GROUP_ITEMSEP: enough to separate groups, not to write in.
     return (
         "\\newpage\n"
-        "\\noindent\\textbf{Answer Key}\\\\[0.28cm]\n"
+        f"\\noindent\\textbf{{Answer Key}}\\\\[{ANSWER_TITLE_AFTER}]\n"
         "\\begingroup\n"
         "\\raggedright\n"
         "\\begin{description}["
         "font=\\normalfont, style=sameline, "
-        "leftmargin=5.1cm, labelwidth=4.9cm, labelsep=0.2cm, "
-        "itemsep=0.72cm, parsep=0pt, topsep=0pt, partopsep=0pt]\n"
+        f"leftmargin={left_margin}, labelwidth={label_width}, labelsep={label_sep}, "
+        f"itemsep={rigid_length(ANSWER_GROUP_ITEMSEP)}, "
+        "parsep=0pt, topsep=0pt, partopsep=0pt]\n"
         f"{''.join(items)}"
         "\\end{description}\n"
         "\\endgroup\n"
@@ -183,12 +273,14 @@ def render_worksheet(
     if int(column_count) > 1:
         columns_begin = f"\\begin{{multicols}}{{{column_count}}}\n"
         columns_end = "\\end{multicols}\n"
+    # itemsep is the writing strip. page_fields() supplies margins and title gaps.
     return Template(TEMPLATE_FILE.read_text(encoding="utf-8")).substitute(
+        **page_fields(),
         title=title,
         instructions=instructions,
         columns_begin=columns_begin,
         columns_end=columns_end,
-        itemsep=itemsep,
+        itemsep=rigid_length(itemsep),
         items=items,
         answers_section=answers_section,
     )
@@ -205,6 +297,7 @@ def render_grouped_worksheet(
     # instructions kept for API compatibility; combined sheets leave it unused
     _ = instructions
     return Template(GROUPED_TEMPLATE_FILE.read_text(encoding="utf-8")).substitute(
+        **page_fields(),
         title=title,
         body=body,
         answers_section=answers_section,
@@ -236,12 +329,22 @@ def write_and_compile(latex_content, output_prefix, *, working_directory=None):
     )
 
     if pdf_path.exists():
+        # Reject a letter-size file even if pdflatex exited cleanly.
+        boxes = _media_boxes(pdf_path)
+        if not boxes or any(not _is_a4(width, height) for width, height in boxes):
+            print(
+                "Failed to generate PDF: page size is not A4 "
+                f"({PAPER_WIDTH_MM}mm x {PAPER_HEIGHT_MM}mm). "
+                f"Media boxes in points: {boxes or 'none found'}"
+            )
+            print("Output:\n", result.stdout, "\nErrors:\n", result.stderr)
+            return None
         # Drop intermediate files; keep only the PDF
         for ext in LATEX_ARTIFACT_EXTS:
             artifact = cwd / f"{output_base}{ext}"
             if artifact.exists():
                 artifact.unlink()
-        print(f"\nPDF generated successfully: {pdf_file}")
+        print(f"\nPDF generated successfully (A4): {pdf_file}")
         return pdf_file
 
     print("Failed to generate PDF. Output:\n", result.stdout, "\nErrors:\n", result.stderr)

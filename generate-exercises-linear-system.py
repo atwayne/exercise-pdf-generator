@@ -4,6 +4,8 @@ import random
 from fractions import Fraction
 from math import gcd
 
+# Exercise and answer gaps live in layout.py.
+from layout import ANSWER_ITEMSEP, EXERCISE_ITEMSEP
 from pdf_pipeline import (
     build_answers_section,
     format_enumerate_items,
@@ -28,13 +30,10 @@ VALUE_NUM_MAX = 24
 VALUE_DEN_MAX = 16
 # Retries when sampling a full system that meets all constraints
 SYSTEM_ATTEMPTS = 80
-# Vertical spacing between enumerate items in the LaTeX PDF
-ITEMSEP = "0.32cm"
 # Single column so each cases block has horizontal room
 COLUMN_COUNT = 1
 # Answers are a short ordered pair
 ANSWER_COLUMN_COUNT = 2
-ANSWER_ITEMSEP = "0.5cm"
 # When True, append a new page with the answer key
 GENERATE_ANSWERS = True
 # Worksheet title and instructions injected into the LaTeX template
@@ -343,14 +342,14 @@ def main():
         answers_section = build_answers_section(
             [format_answer(ex) for ex in exercises],
             column_count=COLUMN_COUNT,
-            itemsep=ITEMSEP,
+            itemsep=ANSWER_ITEMSEP,
         )
 
     latex_content = render_worksheet(
         title=TITLE,
         instructions=INSTRUCTIONS,
         column_count=COLUMN_COUNT,
-        itemsep=ITEMSEP,
+        itemsep=EXERCISE_ITEMSEP,
         items=items,
         answers_section=answers_section,
     )

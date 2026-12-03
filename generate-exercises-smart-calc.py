@@ -2,6 +2,8 @@
 
 import random
 
+# Exercise and answer gaps live in layout.py.
+from layout import ANSWER_ITEMSEP, EXERCISE_ITEMSEP
 from pdf_pipeline import (
     build_answers_section,
     format_enumerate_items,
@@ -37,8 +39,6 @@ ONES_COMPLEMENTS = (
 GENERATION_ATTEMPTS = 400
 # Shuffle retries so intended friendly pairs are not adjacent
 SHUFFLE_ATTEMPTS = 80
-# Vertical spacing between enumerate items in the LaTeX PDF
-ITEMSEP = "0.32cm"
 # Number of columns in the exercise layout
 COLUMN_COUNT = 2
 # Strategy chains are too long for two answer columns
@@ -460,14 +460,14 @@ def main():
         answers_section = build_answers_section(
             [format_answer(ex) for ex in exercises],
             column_count=COLUMN_COUNT,
-            itemsep=ITEMSEP,
+            itemsep=ANSWER_ITEMSEP,
         )
 
     latex_content = render_worksheet(
         title=TITLE,
         instructions=INSTRUCTIONS,
         column_count=COLUMN_COUNT,
-        itemsep=ITEMSEP,
+        itemsep=EXERCISE_ITEMSEP,
         items=items,
         answers_section=answers_section,
     )

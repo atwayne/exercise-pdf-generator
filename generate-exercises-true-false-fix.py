@@ -2,6 +2,8 @@
 
 import random
 
+# Exercise and answer gaps live in layout.py.
+from layout import ANSWER_ITEMSEP, EXERCISE_ITEMSEP
 from pdf_pipeline import (
     build_answers_section,
     format_enumerate_items,
@@ -26,8 +28,6 @@ FALSE_DELTAS = (1, 2, 3, 4, 5, -1, -2, -3, -4)
 TWO_STEP_PROBABILITY = 0.6
 # Chance a generated claim is true (rest are false)
 TRUE_PROBABILITY = 0.45
-# Vertical spacing between enumerate items in the LaTeX PDF
-ITEMSEP = "0.32cm"
 # Number of columns in the exercise layout
 COLUMN_COUNT = 2
 # When True, append a new page with the answer key
@@ -298,14 +298,14 @@ def main():
         answers_section = build_answers_section(
             [format_answer(ex) for ex in exercises],
             column_count=COLUMN_COUNT,
-            itemsep=ITEMSEP,
+            itemsep=ANSWER_ITEMSEP,
         )
 
     latex_content = render_worksheet(
         title=TITLE,
         instructions=INSTRUCTIONS,
         column_count=COLUMN_COUNT,
-        itemsep=ITEMSEP,
+        itemsep=EXERCISE_ITEMSEP,
         items=items,
         answers_section=answers_section,
     )

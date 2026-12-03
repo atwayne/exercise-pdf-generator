@@ -1,23 +1,41 @@
-\documentclass[12pt]{article}
+\documentclass[a4paper,12pt]{article}
 \usepackage{amsmath}
 \usepackage{geometry}
-\geometry{a4paper, margin=1in}
+% A4, 210mm by 297mm. Margins are filled from layout.py.
+% paperwidth and paperheight set the TeX page; the two \pdfpage lines
+% set the PDF media box, so a letter-size TeX install cannot override it.
+\geometry{
+  a4paper,
+  paperwidth=$paper_width,
+  paperheight=$paper_height,
+  nohead,
+  left=$margin_left,
+  right=$margin_right,
+  top=$margin_top,
+  bottom=$margin_bottom,
+  footskip=$foot_skip
+}
+\pdfpagewidth=$paper_width
+\pdfpageheight=$paper_height
 \usepackage{enumitem}
 \usepackage{multicol}
 \usepackage{needspace}
-% Kill the default ~13pt pad above/below every multicols group
+% No extra pad above or below a column group, and no stretch between paragraphs.
 \setlength{\multicolsep}{0pt}
 \setlength{\parskip}{0pt}
-% Do not stretch item gaps when the two columns have different heights
+% Gutter between columns. See COLUMN_SEP in layout.py.
+\setlength{\columnsep}{$column_sep}
+% Do not stretch gaps when the two columns have different heights.
 \raggedcolumns
-
-\title{\textbf{$title}}
-\author{}
-\date{}
+% Do not spread a short page so the exercise gaps stay at EXERCISE_ITEMSEP.
+\raggedbottom
 
 \begin{document}
-\maketitle
-\vspace{-1.7cm}
+\pagestyle{plain}
+% Plain heading. Article's \maketitle inserts a large fixed gap that had to be
+% cancelled with a negative \vspace, which made the title space hard to tune.
+{\centering\bfseries\Large $title\par}
+\vspace{$title_after}
 
 $body
 

@@ -90,6 +90,7 @@ python generate-exercises.py --list-templates
 | `anders-puzzles` | Anders / `anders_puzzles` | true-false-fix 3, function-machine 3, comparison-blank 3, balance 3, odd-one-out 2, sequence 3, two-truths 2 |
 | `mixed` | Mixed / `mixed` | 4 of each type (linear 3, digit-mul-steps 3) |
 | `all` | All Types / `all` | 4 of every exercise type |
+| `anders-2026` | Anders 2026 / `anders_2026` | 4 of every type except rational, linear, and digit-mul-steps |
 
 Output PDFs are named with a timestamp, for example:
 
@@ -111,7 +112,7 @@ At the top of each script you can adjust constants such as:
 
 - number of exercises
 - value ranges
-- spacing and column layout
+- column layout
 - output file name prefix
 
-Then run the script again to generate a new worksheet.
+Every PDF is A4 (210mm by 297mm). Page margins, the gap between exercises, and title spacing live in [`layout.py`](layout.py). Exercise gaps leave room to pencil an answer. Titles, instructions, and the answer key stay tight. Change a value there and run the script again.
