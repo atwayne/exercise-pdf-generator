@@ -79,8 +79,8 @@ def apply_op(left, op, right):
         if left == 1 or right == 1:
             raise ValueError("trivial multiplication")
         return left * right
-    # Exact integer division only; skip ÷1 (same as the other operand)
-    if right == 0 or right == 1 or left % right != 0:
+    # Exact integer division only; skip ÷1 and n÷n (canceling identities)
+    if right == 0 or right == 1 or left == right or left % right != 0:
         raise ValueError("non-exact or trivial division")
     return left // right
 

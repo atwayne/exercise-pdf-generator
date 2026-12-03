@@ -86,10 +86,13 @@ def apply_op(left, op, right):
             raise ValueError("non-positive subtraction")
         return left - right
     if op == "*":
+        # Skip ×1; it does not change the other operand
+        if left == 1 or right == 1:
+            raise ValueError("trivial multiplication")
         return left * right
-    # Exact integer division only
-    if right == 0 or left % right != 0:
-        raise ValueError("non-exact division")
+    # Exact integer division only; skip ÷1 and n÷n (canceling identities)
+    if right == 0 or right == 1 or left == right or left % right != 0:
+        raise ValueError("non-exact or trivial division")
     return left // right
 
 
